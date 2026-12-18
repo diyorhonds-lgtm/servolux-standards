@@ -280,4 +280,141 @@
 
   const SECTIONS = [
     { id: "section1", title: "1. ТНПА на комбикорма и комбикормовое сырье" },
-    { id: "section2", title:
+    { id: "section2", title: "2. ТНПА на методики испытаний (химические методы анализа)" },
+    { id: "section3", title: "3. ТНПА на методики испытаний (физико-технические методы анализа)" }
+  ];
+
+  let allStandards = [];
+  let activeCategory = null;
+  let failedSections = [];
+
+  const listEl = document.getElementById("list");
+  const catsEl = document.getElementById("categories");
+  const searchEl = document.getElementById("search");
+  const sectionSearchEl = document.getElementById("sectionSearch");
+  const sectionSearchWrap = document.getElementById("sectionSearchWrap");
+  const sectionSearchLabel = document.getElementById("sectionSearchLabel");
+  const resultsTitle = document.getElementById("results-title");
+  const resetBtn = document.getElementById("reset-btn");
+
+  function safeDecode(name) {
+    try { return decodeURIComponent(name); } catch (e) { return name; }
+  }
+
+  function encodePath(path) {
+    return path.split("/").map(part => encodeURIComponent(part)).join("/");
+  }
+
+  async function loadAllStandards() {
+    listEl.innerHTML = '<div class="empty">Загрузка базы стандартов...</div>';
+    const results = [];
+    failedSections = [];
+
+    for (const sec of SECTIONS) {
+      try {
+        const url = `https://api.github.com/repos/${GITHUB_USER}/${GITHUB_REPO}/contents/standards/${sec.id}`;
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) {
+          failedSections.push(`${sec.id} (${res.status})`);
+          continue;
+        }
+        const data = await res.json();
+        if (!Array.isArray(data)) continue;
+
+        data.forEach(item => {
+          if (item.type === "file") {
+            const decoded = safeDecode(item.name);
+            const ext = decoded.includes(".") ? decoded.split(".").pop().toUpperCase() : "ФАЙЛ";
+            results.push({
+              name: decoded.replace(/\.[^/.]+$/, ""),
+              ext,
+              size: (item.size / 1024 / 1024).toFixed(2) + " МБ",
+              sectionId: sec.id,
+              sectionTitle: sec.title,
+              url: encodePath(`standards/${sec.id}/${item.name}`)
+            });
+          }
+        });
+      } catch (e) {
+        failedSections.push(`${sec.id} (сеть)`);
+      }
+    }
+
+    allStandards = results;
+    renderCategories();
+    render();
+  }
+
+  function renderCategories() {
+    catsEl.innerHTML = SECTIONS.map(sec => {
+      const count = allStandards.filter(s => s.sectionId === sec.id).length;
+      const isActive = activeCategory === sec.id ? "active" : "";
+      return `
+        <div class="cat-card ${isActive}" data-section="${sec.id}" onclick="selectCategory('${sec.id}')">
+          <div class="cat-title">${sec.title}</div>
+          <div class="cat-count">Документов: ${count}</div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function selectCategory(id) {
+    activeCategory = activeCategory === id ? null : id;
+    if (activeCategory) {
+      const sec = SECTIONS.find(s => s.id === activeCategory);
+      sectionSearchWrap.classList.add("show");
+      sectionSearchLabel.textContent = `Поиск в разделе: ${sec.title}`;
+      sectionSearchEl.value = searchEl.value;
+      sectionSearchEl.focus();
+    } else {
+      sectionSearchWrap.classList.remove("show");
+      sectionSearchEl.value = "";
+    }
+    renderCategories();
+    render();
+  }
+
+  function syncSearchInputs(source) {
+    if (source === "main") {
+      sectionSearchEl.value = searchEl.value;
+    } else {
+      searchEl.value = sectionSearchEl.value;
+    }
+    render();
+  }
+
+  function render() {
+    const q = (activeCategory ? sectionSearchEl.value : searchEl.value).trim().toLowerCase();
+    const filtered = allStandards.filter(s => {
+      const matchCat = !activeCategory || s.sectionId === activeCategory;
+      const matchQuery = !q || s.name.toLowerCase().includes(q) || s.sectionTitle.toLowerCase().includes(q);
+      return matchCat && matchQuery;
+    });
+
+    resultsTitle.textContent = `Результаты поиска (найдено: ${filtered.length}):`;
+    resetBtn.style.display = activeCategory ? "inline" : "none";
+
+    if (filtered.length === 0) {
+      const errNote = failedSections.length
+        ? `<div style="margin-top:8px; font-size:12.5px;">Не удалось загрузить разделы через API: ${failedSections.join(", ")} (проверьте репозиторий ${GITHUB_USER}/${GITHUB_REPO})</div>`
+        : "";
+      listEl.innerHTML = `<div class="empty">По вашему запросу стандарты не найдены${errNote}</div>`;
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(s => `
+      <div class="item">
+        <div class="item-info">
+          <div class="item-title">${s.name}</div>
+          <div class="item-badge sec-${s.sectionId}">Раздел: ${s.sectionTitle}</div>
+          <div class="item-meta">Формат: ${s.ext} | Размер: ${s.size}</div>
+        </div>
+        <a class="btn-open" href="${s.url}" target="_blank">Открыть</a>
+      </div>
+    `).join("");
+  }
+
+  loadAllStandards();
+</script>
+</body>
+</html>
