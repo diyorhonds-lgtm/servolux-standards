@@ -117,10 +117,10 @@
       transform: translateY(-2px);
       box-shadow: 0 6px 16px rgba(0,0,0,0.06);
     }
-    .cat-card.active {
+    .cat-card[data-section="section1"].active {
       border-color: var(--blue);
       background: #f0f6fc;
-      box-shadow: 0 4px 12px rgba(0,84,166,0.12);
+      box-shadow: 0 4px 12px rgba(0,84,166,0.14);
     }
     .cat-card[data-section="section2"].active {
       border-color: var(--green);
@@ -241,7 +241,8 @@
 
 <header>
   <div class="header-left">
-    <img src="Logo.png" alt="Servolux Central Asia">
+    <img src="Logo.png" alt="Servolux Central Asia" onerror="this.style.display='none'; document.getElementById('logoFallback').style.display='inline-block';">
+    <span id="logoFallback" style="display:none; font-weight:700; color:#0054A6;">SERVOLUX CENTRAL ASIA</span>
   </div>
   <div class="site-title">База стандартов ТНПА</div>
 </header>
@@ -260,4 +261,23 @@
   <div class="section-search-wrap" id="sectionSearchWrap">
     <div class="section-search-label" id="sectionSearchLabel">Поиск в выбранном разделе</div>
     <div class="search-box" style="max-width:100%; margin:0;">
-      <input id="sectionSearch" type="text" placeholder="
+      <input id="sectionSearch" type="text" placeholder="Введите номер или название стандарта в этом разделе..." oninput="syncSearchInputs('section')">
+      <button type="button" onclick="render()">Найти</button>
+    </div>
+  </div>
+
+  <div class="results-header">
+    <span id="results-title">Результаты поиска</span>
+    <span id="reset-btn" class="reset-filter" style="display:none;" onclick="selectCategory(null)">Показать все разделы</span>
+  </div>
+
+  <div id="list"></div>
+</div>
+
+<script>
+  const GITHUB_USER = "diyorhonds-lgtm";
+  const GITHUB_REPO = "servolux-standards";
+
+  const SECTIONS = [
+    { id: "section1", title: "1. ТНПА на комбикорма и комбикормовое сырье" },
+    { id: "section2", title:
