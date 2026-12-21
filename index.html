@@ -301,7 +301,7 @@
     loadError = "";
 
     try {
-      const res = await fetch(GOOGLE_SCRIPT_URL, { cache: "no-store" });
+      const res = await fetch(GOOGLE_SCRIPT_URL);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       if (!Array.isArray(data)) throw new Error("Неверный формат ответа");
