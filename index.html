@@ -275,8 +275,7 @@
 </div>
 
 <script>
-  const GITHUB_USER = "diyorhonds-lgtm";
-  const GITHUB_REPO = "servolux-standards";
+  const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzhwgcFZcapcbp89cVTUWYvz6g-oDDmaTjlz9ql33iHLvXnGui0bzpO11gcIsGDY8NXuA/exec";
 
   const SECTIONS = [
     { id: "section1", title: "1. ТНПА на комбикорма и комбикормовое сырье" },
@@ -286,7 +285,7 @@
 
   let allStandards = [];
   let activeCategory = null;
-  let failedSections = [];
+  let loadError = "";
 
   const listEl = document.getElementById("list");
   const catsEl = document.getElementById("categories");
@@ -297,50 +296,32 @@
   const resultsTitle = document.getElementById("results-title");
   const resetBtn = document.getElementById("reset-btn");
 
-  function safeDecode(name) {
-    try { return decodeURIComponent(name); } catch (e) { return name; }
-  }
-
-  function encodePath(path) {
-    return path.split("/").map(part => encodeURIComponent(part)).join("/");
-  }
-
   async function loadAllStandards() {
-    listEl.innerHTML = '<div class="empty">Загрузка базы стандартов...</div>';
-    const results = [];
-    failedSections = [];
+    listEl.innerHTML = '<div class="empty">Загрузка базы стандартов из Google Drive...</div>';
+    loadError = "";
 
-    for (const sec of SECTIONS) {
-      try {
-        const url = `https://api.github.com/repos/${GITHUB_USER}/${GITHUB_REPO}/contents/standards/${sec.id}`;
-        const res = await fetch(url, { cache: "no-store" });
-        if (!res.ok) {
-          failedSections.push(`${sec.id} (${res.status})`);
-          continue;
-        }
-        const data = await res.json();
-        if (!Array.isArray(data)) continue;
+    try {
+      const res = await fetch(GOOGLE_SCRIPT_URL, { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (!Array.isArray(data)) throw new Error("Неверный формат ответа");
 
-        data.forEach(item => {
-          if (item.type === "file") {
-            const decoded = safeDecode(item.name);
-            const ext = decoded.includes(".") ? decoded.split(".").pop().toUpperCase() : "ФАЙЛ";
-            results.push({
-              name: decoded.replace(/\.[^/.]+$/, ""),
-              ext,
-              size: (item.size / 1024 / 1024).toFixed(2) + " МБ",
-              sectionId: sec.id,
-              sectionTitle: sec.title,
-              url: encodePath(`standards/${sec.id}/${item.name}`)
-            });
-          }
-        });
-      } catch (e) {
-        failedSections.push(`${sec.id} (сеть)`);
-      }
+      allStandards = data.map(item => {
+        const sec = SECTIONS.find(s => s.id === item.sectionId);
+        return {
+          name: item.name,
+          ext: item.ext,
+          size: item.size,
+          sectionId: item.sectionId,
+          sectionTitle: sec ? sec.title : item.sectionId,
+          url: item.url
+        };
+      });
+    } catch (e) {
+      loadError = e.message || "Ошибка сети";
+      allStandards = [];
     }
 
-    allStandards = results;
     renderCategories();
     render();
   }
@@ -395,8 +376,8 @@
     resetBtn.style.display = activeCategory ? "inline" : "none";
 
     if (filtered.length === 0) {
-      const errNote = failedSections.length
-        ? `<div style="margin-top:8px; font-size:12.5px;">Не удалось загрузить разделы через API: ${failedSections.join(", ")} (проверьте репозиторий ${GITHUB_USER}/${GITHUB_REPO})</div>`
+      const errNote = loadError
+        ? `<div style="margin-top:8px; font-size:12.5px;">Ошибка загрузки: ${loadError}</div>`
         : "";
       listEl.innerHTML = `<div class="empty">По вашему запросу стандарты не найдены${errNote}</div>`;
       return;
