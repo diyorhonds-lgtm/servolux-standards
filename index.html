@@ -333,3 +333,69 @@
       return `
         <div class="cat-card ${isActive}" data-section="${sec.id}" onclick="selectCategory('${sec.id}')">
           <div class="cat-title">${sec.title}</div>
+          <div class="cat-count">Документов: ${count}</div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function selectCategory(id) {
+    activeCategory = activeCategory === id ? null : id;
+    if (activeCategory) {
+      const sec = SECTIONS.find(s => s.id === activeCategory);
+      sectionSearchWrap.classList.add("show");
+      sectionSearchLabel.textContent = `Поиск в разделе: ${sec.title}`;
+      sectionSearchEl.value = searchEl.value;
+      sectionSearchEl.focus();
+    } else {
+      sectionSearchWrap.classList.remove("show");
+      sectionSearchEl.value = "";
+    }
+    renderCategories();
+    render();
+  }
+
+  function syncSearchInputs(source) {
+    if (source === "main") {
+      sectionSearchEl.value = searchEl.value;
+    } else {
+      searchEl.value = sectionSearchEl.value;
+    }
+    render();
+  }
+
+  function render() {
+    const q = (activeCategory ? sectionSearchEl.value : searchEl.value).trim().toLowerCase();
+    const filtered = allStandards.filter(s => {
+      const matchCat = !activeCategory || s.sectionId === activeCategory;
+      const matchQuery = !q || s.name.toLowerCase().includes(q) || s.sectionTitle.toLowerCase().includes(q);
+      return matchCat && matchQuery;
+    });
+
+    resultsTitle.textContent = `Результаты поиска (найдено: ${filtered.length}):`;
+    resetBtn.style.display = activeCategory ? "inline" : "none";
+
+    if (filtered.length === 0) {
+      const errNote = loadError
+        ? `<div style="margin-top:8px; font-size:12.5px;">Ошибка загрузки: ${loadError}</div>`
+        : "";
+      listEl.innerHTML = `<div class="empty">По вашему запросу стандарты не найдены${errNote}</div>`;
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(s => `
+      <div class="item">
+        <div class="item-info">
+          <div class="item-title">${s.name}</div>
+          <div class="item-badge sec-${s.sectionId}">Раздел: ${s.sectionTitle}</div>
+          <div class="item-meta">Формат: ${s.ext} | Размер: ${s.size}</div>
+        </div>
+        <a class="btn-open" href="${s.url}" target="_blank">Открыть</a>
+      </div>
+    `).join("");
+  }
+
+  loadAllStandards();
+</script>
+</body>
+</html>
